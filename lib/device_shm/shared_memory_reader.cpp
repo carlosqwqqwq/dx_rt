@@ -399,8 +399,9 @@ bool SharedMemoryReader::ReadDeviceData(int deviceId, MonitorDeviceData& outData
             }
         }
 
-        // Read sequence after data
-        seq2 = shm->sequence.load(std::memory_order_acquire);
+        // Ensure payload reads complete before reloading sequence on weakly ordered CPUs (e.g. ARM64)
+        std::atomic_thread_fence(std::memory_order_acquire);
+        seq2 = shm->sequence.load(std::memory_order_relaxed);
 
         // If sequences match and even, data is consistent
         if (seq1 == seq2)
@@ -453,8 +454,9 @@ bool SharedMemoryReader::GetAllDevices(MonitorDeviceData* outDevices, uint32_t& 
             outDevices[i] = shm->devices[i];
         }
 
-        // Read sequence after data
-        seq2 = shm->sequence.load(std::memory_order_acquire);
+        // Ensure payload reads complete before reloading sequence on weakly ordered CPUs (e.g. ARM64)
+        std::atomic_thread_fence(std::memory_order_acquire);
+        seq2 = shm->sequence.load(std::memory_order_relaxed);
 
         // If sequences match and even, data is consistent
         if (seq1 == seq2)
@@ -497,7 +499,8 @@ uint32_t SharedMemoryReader::GetDeviceCount() const
 
         count = shm->device_count;
 
-        seq2 = shm->sequence.load(std::memory_order_acquire);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        seq2 = shm->sequence.load(std::memory_order_relaxed);
     } while (seq1 != seq2);
 
     return count;
